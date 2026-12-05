@@ -1,0 +1,64 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ProjectileSpawner.generated.h"
+
+class ADodgeProjectile;
+
+UENUM(BlueprintType)
+enum class ESpawnEdge : uint8
+{
+	Top    UMETA(DisplayName = "Top (+X)"),
+	Bottom UMETA(DisplayName = "Bottom (-X)"),
+	Left   UMETA(DisplayName = "Left (-Y)"),
+	Right  UMETA(DisplayName = "Right (+Y)")
+};
+
+UCLASS()
+class GAME_API AProjectileSpawner : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AProjectileSpawner();
+
+protected:
+	virtual void BeginPlay() override;
+
+	void SpawnRandomProjectile();
+
+	// 선택된 변의 랜덤 스폰 위치와 기본 직진 방향 계산
+	void GetSpawnPointAndDirection(FVector& OutLocation, FVector& OutDirection) const;
+
+protected:
+	// 스폰할 투사체 블루프린트(또는 C++ 클래스)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner")
+	TSubclassOf<ADodgeProjectile> ProjectileClass;
+
+	// 스폰 간격(초)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "0.05"))
+	float SpawnInterval = 0.8f;
+
+	// 투사체 이동 속도
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "50.0"))
+	float ProjectileSpeed = 900.f;
+
+	// 아레나 반폭/반높이 (바닥 크기에 맞춰 에디터에서 조절)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arena", meta = (ClampMin = "100.0"))
+	float ArenaHalfSizeX = 1500.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arena", meta = (ClampMin = "100.0"))
+	float ArenaHalfSizeY = 1500.f;
+
+	// 투사체가 날아오는 높이(Z)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arena")
+	float SpawnHeightZ = 100.f;
+
+	// 직진 방향에 줄 최대 랜덤 각도 편차(도 단위, 0이면 완전 직각)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "0.0", ClampMax = "35.0"))
+	float AimSpreadAngle = 8.f;
+
+private:
+	FTimerHandle SpawnTimerHandle;
+};
