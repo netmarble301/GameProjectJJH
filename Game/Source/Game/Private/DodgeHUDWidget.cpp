@@ -3,6 +3,8 @@
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 void UDodgeHUDWidget::NativeConstruct()
 {
@@ -16,6 +18,11 @@ void UDodgeHUDWidget::NativeConstruct()
 	if (RestartButton)
 	{
 		RestartButton->OnClicked.AddUniqueDynamic(this, &UDodgeHUDWidget::HandleRestartButtonClicked);
+	}
+
+	if (StageAlertText)
+	{
+		StageAlertText->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
 	UpdateGameState(EDodgeGameState::WaitingToStart);
@@ -65,6 +72,44 @@ void UDodgeHUDWidget::UpdateGameState(EDodgeGameState NewState)
 	if (GameOverPanel)
 	{
 		GameOverPanel->SetVisibility(OverVis);
+	}
+}
+
+void UDodgeHUDWidget::UpdateStage(int32 NewStage, int32 MaxStage)
+{
+	if (StageText)
+	{
+		const FString StageLabel = FString::Printf(TEXT("Stage %d / %d"), NewStage, MaxStage);
+		StageText->SetText(FText::FromString(StageLabel));
+	}
+
+	if (StageAlertText)
+	{
+		const FString AlertLabel = (NewStage <= 1)
+			? FString::Printf(TEXT("STAGE %d START!"), NewStage)
+			: FString::Printf(TEXT("STAGE %d UP!"), NewStage);
+
+		StageAlertText->SetText(FText::FromString(AlertLabel));
+		StageAlertText->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(
+				StageAlertTimerHandle,
+				this,
+				&UDodgeHUDWidget::HideStageAlert,
+				StageAlertDuration,
+				false
+			);
+		}
+	}
+}
+
+void UDodgeHUDWidget::HideStageAlert()
+{
+	if (StageAlertText)
+	{
+		StageAlertText->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
 

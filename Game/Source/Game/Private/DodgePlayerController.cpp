@@ -29,6 +29,7 @@ void ADodgePlayerController::BeginPlay()
 		{
 			HUDWidgetInstance->UpdateGameState(DodgeGM->GetCurrentGameState());
 			HUDWidgetInstance->UpdateSurvivalTime(DodgeGM->GetSurvivalTime());
+			HUDWidgetInstance->UpdateStage(DodgeGM->GetCurrentStage(), DodgeGM->GetMaxStage());
 		}
 	}
 }
@@ -58,6 +59,7 @@ void ADodgePlayerController::BindDelegates()
 			DodgeGM->OnGameStateChanged.AddUniqueDynamic(this, &ADodgePlayerController::HandleGameStateChanged);
 			DodgeGM->OnGameStateChanged.AddUniqueDynamic(HUDWidgetInstance, &UDodgeHUDWidget::UpdateGameState);
 			DodgeGM->OnSurvivalTimeChanged.AddUniqueDynamic(HUDWidgetInstance, &UDodgeHUDWidget::UpdateSurvivalTime);
+			DodgeGM->OnStageChanged.AddUniqueDynamic(HUDWidgetInstance, &UDodgeHUDWidget::UpdateStage);
 			bBoundToGameMode = true;
 		}
 	}

@@ -18,6 +18,7 @@ void ADodgeGameMode::BeginPlay()
 	Super::BeginPlay();
 
 	SurvivalTime = 0.f;
+	CurrentStage = 1;
 
 	if (bStartInWaitingState)
 	{
@@ -30,6 +31,7 @@ void ADodgeGameMode::BeginPlay()
 	}
 
 	OnSurvivalTimeChanged.Broadcast(SurvivalTime);
+	OnStageChanged.Broadcast(CurrentStage, MaxStage);
 }
 
 void ADodgeGameMode::Tick(float DeltaSeconds)
@@ -40,6 +42,7 @@ void ADodgeGameMode::Tick(float DeltaSeconds)
 	{
 		SurvivalTime += DeltaSeconds;
 		OnSurvivalTimeChanged.Broadcast(SurvivalTime);
+		UpdateStageFromSurvivalTime();
 	}
 }
 
@@ -53,6 +56,7 @@ void ADodgeGameMode::StartGame()
 
 	SetPlayerInputEnabled(true);
 	SetGameState(EDodgeGameState::Playing);
+	SetStage(1, true);
 }
 
 void ADodgeGameMode::HandlePlayerDied()
@@ -122,4 +126,27 @@ void ADodgeGameMode::ResetControlledPlayer()
 			DodgePlayer->ResetPlayer();
 		}
 	}
+}
+
+void ADodgeGameMode::UpdateStageFromSurvivalTime()
+{
+	const int32 CalculatedStage = FMath::Clamp(
+		FMath::FloorToInt(SurvivalTime / StageAdvanceInterval) + 1,
+		1,
+		MaxStage
+	);
+
+	SetStage(CalculatedStage, false);
+}
+
+void ADodgeGameMode::SetStage(int32 NewStage, bool bForceBroadcast)
+{
+	const int32 ClampedStage = FMath::Clamp(NewStage, 1, MaxStage);
+	if (!bForceBroadcast && CurrentStage == ClampedStage)
+	{
+		return;
+	}
+
+	CurrentStage = ClampedStage;
+	OnStageChanged.Broadcast(CurrentStage, MaxStage);
 }

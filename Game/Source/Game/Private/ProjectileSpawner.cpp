@@ -1,3 +1,4 @@
+// ProjectileSpawner.cpp
 #include "ProjectileSpawner.h"
 #include "DodgeProjectile.h"
 #include "DodgeGameMode.h"
@@ -19,11 +20,60 @@ void AProjectileSpawner::BeginPlay()
 		return;
 	}
 
+	if (UWorld* World = GetWorld())
+	{
+		if (ADodgeGameMode* DodgeGM = World->GetAuthGameMode<ADodgeGameMode>())
+		{
+			DodgeGM->OnStageChanged.AddUniqueDynamic(this, &AProjectileSpawner::HandleStageChanged);
+			ApplySpawnIntervalForStage(DodgeGM->GetCurrentStage());
+			return;
+		}
+	}
+
+	ApplySpawnIntervalForStage(1);
+}
+
+void AProjectileSpawner::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SpawnTimerHandle);
+
+		if (ADodgeGameMode* DodgeGM = World->GetAuthGameMode<ADodgeGameMode>())
+		{
+			DodgeGM->OnStageChanged.RemoveDynamic(this, &AProjectileSpawner::HandleStageChanged);
+		}
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
+void AProjectileSpawner::HandleStageChanged(int32 NewStage, int32 MaxStage)
+{
+	ApplySpawnIntervalForStage(NewStage);
+}
+
+void AProjectileSpawner::ApplySpawnIntervalForStage(int32 StageNumber)
+{
+	if (!ProjectileClass || !GetWorld())
+	{
+		return;
+	}
+
+	float TargetInterval = SpawnInterval;
+	if (StageSpawnIntervals.Num() > 0)
+	{
+		const int32 Index = FMath::Clamp(StageNumber - 1, 0, StageSpawnIntervals.Num() - 1);
+		TargetInterval = StageSpawnIntervals[Index];
+	}
+
+	TargetInterval = FMath::Max(0.01f, TargetInterval);
+
 	GetWorldTimerManager().SetTimer(
 		SpawnTimerHandle,
 		this,
 		&AProjectileSpawner::SpawnRandomProjectile,
-		SpawnInterval,
+		TargetInterval,
 		true,
 		0.5f
 	);

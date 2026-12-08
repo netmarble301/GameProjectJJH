@@ -1,3 +1,4 @@
+// ProjectileSpawner.h
 #pragma once
 
 #include "CoreMinimal.h"
@@ -25,7 +26,12 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	UFUNCTION()
+	void HandleStageChanged(int32 NewStage, int32 MaxStage);
+
+	void ApplySpawnIntervalForStage(int32 StageNumber);
 	void SpawnRandomProjectile();
 
 	// 선택된 변의 랜덤 스폰 위치와 기본 직진 방향 계산
@@ -36,9 +42,13 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner")
 	TSubclassOf<ADodgeProjectile> ProjectileClass;
 
-	// 스폰 간격(초)
+	// 스테이지별 스폰 간격(초): 1단계 0.1s, 2단계 0.08s, 3단계 0.07s
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner")
+	TArray<float> StageSpawnIntervals = { 0.1f, 0.08f, 0.07f };
+
+	// GameMode를 못 찾았을 때만 쓰는 기본 스폰 간격(초)
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "0.05"))
-	float SpawnInterval = 0.8f;
+	float SpawnInterval = 0.1f;
 
 	// 투사체 이동 속도
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "50.0"))

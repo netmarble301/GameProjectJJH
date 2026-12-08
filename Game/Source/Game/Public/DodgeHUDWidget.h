@@ -28,6 +28,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	void UpdateGameState(EDodgeGameState NewState);
 
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void UpdateStage(int32 NewStage, int32 MaxStage);
+
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnStartRequestedSignature OnStartRequested;
 
@@ -43,12 +46,20 @@ protected:
 	UFUNCTION()
 	void HandleRestartButtonClicked();
 
+	void HideStageAlert();
+
 protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> LivesText;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> SurvivalTimeText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> StageText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> StageAlertText;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UPanelWidget> StartMenuPanel;
@@ -64,4 +75,10 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> RestartButton;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD", meta = (ClampMin = "0.2"))
+	float StageAlertDuration = 1.5f;
+
+private:
+	FTimerHandle StageAlertTimerHandle;
 };
