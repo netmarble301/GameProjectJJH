@@ -1,10 +1,10 @@
 // DodgePlayerController.cpp
 #include "DodgePlayerController.h"
 #include "DodgeHUDWidget.h"
+#include "DodgeStageComponent.h"
 #include "TopDownPlayer.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/World.h"
-#include "DodgeGameMode.h"
 
 void ADodgePlayerController::BeginPlay()
 {
@@ -28,8 +28,12 @@ void ADodgePlayerController::BeginPlay()
 		if (HUDWidgetInstance)
 		{
 			HUDWidgetInstance->UpdateGameState(DodgeGM->GetCurrentGameState());
-			HUDWidgetInstance->UpdateSurvivalTime(DodgeGM->GetSurvivalTime());
-			HUDWidgetInstance->UpdateStage(DodgeGM->GetCurrentStage(), DodgeGM->GetMaxStage());
+
+			if (const UDodgeStageComponent* StageComp = DodgeGM->GetStageComponent())
+			{
+				HUDWidgetInstance->UpdateSurvivalTime(StageComp->GetSurvivalTime());
+				HUDWidgetInstance->UpdateStage(StageComp->GetCurrentStage(), StageComp->GetMaxStage());
+			}
 		}
 	}
 }
@@ -58,8 +62,13 @@ void ADodgePlayerController::BindDelegates()
 		{
 			DodgeGM->OnGameStateChanged.AddUniqueDynamic(this, &ADodgePlayerController::HandleGameStateChanged);
 			DodgeGM->OnGameStateChanged.AddUniqueDynamic(HUDWidgetInstance, &UDodgeHUDWidget::UpdateGameState);
-			DodgeGM->OnSurvivalTimeChanged.AddUniqueDynamic(HUDWidgetInstance, &UDodgeHUDWidget::UpdateSurvivalTime);
-			DodgeGM->OnStageChanged.AddUniqueDynamic(HUDWidgetInstance, &UDodgeHUDWidget::UpdateStage);
+
+			if (UDodgeStageComponent* StageComp = DodgeGM->GetStageComponent())
+			{
+				StageComp->OnSurvivalTimeChanged.AddUniqueDynamic(HUDWidgetInstance, &UDodgeHUDWidget::UpdateSurvivalTime);
+				StageComp->OnStageChanged.AddUniqueDynamic(HUDWidgetInstance, &UDodgeHUDWidget::UpdateStage);
+			}
+
 			bBoundToGameMode = true;
 		}
 	}

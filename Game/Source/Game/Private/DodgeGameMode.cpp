@@ -1,5 +1,6 @@
 // DodgeGameMode.cpp
 #include "DodgeGameMode.h"
+#include "DodgeStageComponent.h"
 #include "DodgeProjectile.h"
 #include "TopDownPlayer.h"
 #include "Engine/World.h"
@@ -9,16 +10,19 @@
 
 ADodgeGameMode::ADodgeGameMode()
 {
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.bStartWithTickEnabled = true;
+	PrimaryActorTick.bCanEverTick = false;
+
+	StageComponent = CreateDefaultSubobject<UDodgeStageComponent>(TEXT("StageComponent"));
 }
 
 void ADodgeGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
-	SurvivalTime = 0.f;
-	CurrentStage = 1;
+	if (StageComponent)
+	{
+		StageComponent->ResetStageProgression(true);
+	}
 
 	if (bStartInWaitingState)
 	{
@@ -29,21 +33,6 @@ void ADodgeGameMode::BeginPlay()
 	{
 		StartGame();
 	}
-
-	OnSurvivalTimeChanged.Broadcast(SurvivalTime);
-	OnStageChanged.Broadcast(CurrentStage, MaxStage);
-}
-
-void ADodgeGameMode::Tick(float DeltaSeconds)
-{
-	Super::Tick(DeltaSeconds);
-
-	if (CurrentGameState == EDodgeGameState::Playing)
-	{
-		SurvivalTime += DeltaSeconds;
-		OnSurvivalTimeChanged.Broadcast(SurvivalTime);
-		UpdateStageFromSurvivalTime();
-	}
 }
 
 void ADodgeGameMode::StartGame()
@@ -51,12 +40,22 @@ void ADodgeGameMode::StartGame()
 	ClearActiveProjectiles();
 	ResetControlledPlayer();
 
-	SurvivalTime = 0.f;
-	OnSurvivalTimeChanged.Broadcast(SurvivalTime);
+	if (StageComponent)
+	{
+		StageComponent->ResetStageProgression(false);
+	}
 
 	SetPlayerInputEnabled(true);
 	SetGameState(EDodgeGameState::Playing);
-	SetStage(1, true);
+
+	if (StageComponent)
+	{
+		StageComponent->StartStageProgression();
+		StageComponent->OnStageChanged.Broadcast(
+			StageComponent->GetCurrentStage(),
+			StageComponent->GetMaxStage()
+		);
+	}
 }
 
 void ADodgeGameMode::HandlePlayerDied()
@@ -64,6 +63,11 @@ void ADodgeGameMode::HandlePlayerDied()
 	if (CurrentGameState == EDodgeGameState::GameOver)
 	{
 		return;
+	}
+
+	if (StageComponent)
+	{
+		StageComponent->PauseStageProgression();
 	}
 
 	SetPlayerInputEnabled(false);
@@ -126,27 +130,4 @@ void ADodgeGameMode::ResetControlledPlayer()
 			DodgePlayer->ResetPlayer();
 		}
 	}
-}
-
-void ADodgeGameMode::UpdateStageFromSurvivalTime()
-{
-	const int32 CalculatedStage = FMath::Clamp(
-		FMath::FloorToInt(SurvivalTime / StageAdvanceInterval) + 1,
-		1,
-		MaxStage
-	);
-
-	SetStage(CalculatedStage, false);
-}
-
-void ADodgeGameMode::SetStage(int32 NewStage, bool bForceBroadcast)
-{
-	const int32 ClampedStage = FMath::Clamp(NewStage, 1, MaxStage);
-	if (!bForceBroadcast && CurrentStage == ClampedStage)
-	{
-		return;
-	}
-
-	CurrentStage = ClampedStage;
-	OnStageChanged.Broadcast(CurrentStage, MaxStage);
 }

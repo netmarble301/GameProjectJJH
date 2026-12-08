@@ -25,6 +25,7 @@ void UDodgeHUDWidget::NativeConstruct()
 		StageAlertText->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
+	LastDisplayedTenths = -1;
 	UpdateGameState(EDodgeGameState::WaitingToStart);
 	UpdateSurvivalTime(0.f);
 }
@@ -40,15 +41,34 @@ void UDodgeHUDWidget::UpdateLives(int32 CurrentLives, int32 MaxLives)
 
 void UDodgeHUDWidget::UpdateSurvivalTime(float SurvivalTimeSeconds)
 {
-	if (SurvivalTimeText)
+	if (!SurvivalTimeText)
 	{
-		const FString Formatted = FString::Printf(TEXT("Time: %.1fs"), FMath::Max(0.f, SurvivalTimeSeconds));
-		SurvivalTimeText->SetText(FText::FromString(Formatted));
+		return;
 	}
+
+	// 1. 누적 생존 시간(초)을 0.1초 눈금 단위로 반올림 변환
+	const float ClampedSeconds = FMath::Max(0.f, SurvivalTimeSeconds);
+	const int32 RoundedTenths = FMath::RoundToInt(ClampedSeconds * 10.f);
+
+	// 2. 직전 화면 표시 단위와 같으면 SetText 생략
+	if (RoundedTenths == LastDisplayedTenths)
+	{
+		return;
+	}
+
+	LastDisplayedTenths = RoundedTenths;
+	const float DisplaySeconds = static_cast<float>(RoundedTenths) * 0.1f;
+	const FString Formatted = FString::Printf(TEXT("Time: %.1fs"), DisplaySeconds);
+	SurvivalTimeText->SetText(FText::FromString(Formatted));
 }
 
 void UDodgeHUDWidget::UpdateGameState(EDodgeGameState NewState)
 {
+	if (NewState == EDodgeGameState::Playing)
+	{
+		LastDisplayedTenths = -1;
+	}
+
 	const ESlateVisibility StartVis = (NewState == EDodgeGameState::WaitingToStart)
 		? ESlateVisibility::Visible
 		: ESlateVisibility::Collapsed;

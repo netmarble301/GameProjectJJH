@@ -2,6 +2,7 @@
 #include "ProjectileSpawner.h"
 #include "DodgeProjectile.h"
 #include "DodgeGameMode.h"
+#include "DodgeStageComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
@@ -22,14 +23,22 @@ void AProjectileSpawner::BeginPlay()
 
 	if (UWorld* World = GetWorld())
 	{
-		if (ADodgeGameMode* DodgeGM = World->GetAuthGameMode<ADodgeGameMode>())
+		CachedGameMode = World->GetAuthGameMode<ADodgeGameMode>();
+		if (CachedGameMode)
 		{
-			DodgeGM->OnStageChanged.AddUniqueDynamic(this, &AProjectileSpawner::HandleStageChanged);
-			ApplySpawnIntervalForStage(DodgeGM->GetCurrentStage());
-			return;
+			CachedGameMode->OnGameStateChanged.AddUniqueDynamic(this, &AProjectileSpawner::HandleGameStateChanged);
+			HandleGameStateChanged(CachedGameMode->GetCurrentGameState());
+
+			if (UDodgeStageComponent* StageComp = CachedGameMode->GetStageComponent())
+			{
+				StageComp->OnStageChanged.AddUniqueDynamic(this, &AProjectileSpawner::HandleStageChanged);
+				ApplySpawnIntervalForStage(StageComp->GetCurrentStage());
+				return;
+			}
 		}
 	}
 
+	bIsPlaying = true;
 	ApplySpawnIntervalForStage(1);
 }
 
@@ -38,14 +47,26 @@ void AProjectileSpawner::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(SpawnTimerHandle);
+	}
 
-		if (ADodgeGameMode* DodgeGM = World->GetAuthGameMode<ADodgeGameMode>())
+	if (CachedGameMode)
+	{
+		CachedGameMode->OnGameStateChanged.RemoveDynamic(this, &AProjectileSpawner::HandleGameStateChanged);
+
+		if (UDodgeStageComponent* StageComp = CachedGameMode->GetStageComponent())
 		{
-			DodgeGM->OnStageChanged.RemoveDynamic(this, &AProjectileSpawner::HandleStageChanged);
+			StageComp->OnStageChanged.RemoveDynamic(this, &AProjectileSpawner::HandleStageChanged);
 		}
+
+		CachedGameMode = nullptr;
 	}
 
 	Super::EndPlay(EndPlayReason);
+}
+
+void AProjectileSpawner::HandleGameStateChanged(EDodgeGameState NewState)
+{
+	bIsPlaying = (NewState == EDodgeGameState::Playing);
 }
 
 void AProjectileSpawner::HandleStageChanged(int32 NewStage, int32 MaxStage)
@@ -92,23 +113,23 @@ void AProjectileSpawner::GetSpawnPointAndDirection(FVector& OutLocation, FVector
 	{
 	case ESpawnEdge::Top:
 		OutLocation = FVector(Center.X + ArenaHalfSizeX, Center.Y + RandY, Center.Z + SpawnHeightZ);
-		OutDirection = -FVector::ForwardVector; // -X 방향
+		OutDirection = -FVector::ForwardVector;
 		break;
 
 	case ESpawnEdge::Bottom:
 		OutLocation = FVector(Center.X - ArenaHalfSizeX, Center.Y + RandY, Center.Z + SpawnHeightZ);
-		OutDirection = FVector::ForwardVector;  // +X 방향
+		OutDirection = FVector::ForwardVector;
 		break;
 
 	case ESpawnEdge::Left:
 		OutLocation = FVector(Center.X + RandX, Center.Y - ArenaHalfSizeY, Center.Z + SpawnHeightZ);
-		OutDirection = FVector::RightVector;    // +Y 방향
+		OutDirection = FVector::RightVector;
 		break;
 
 	case ESpawnEdge::Right:
 	default:
 		OutLocation = FVector(Center.X + RandX, Center.Y + ArenaHalfSizeY, Center.Z + SpawnHeightZ);
-		OutDirection = -FVector::RightVector;   // -Y 방향
+		OutDirection = -FVector::RightVector;
 		break;
 	}
 
@@ -121,19 +142,13 @@ void AProjectileSpawner::GetSpawnPointAndDirection(FVector& OutLocation, FVector
 
 void AProjectileSpawner::SpawnRandomProjectile()
 {
-	if (!ProjectileClass)
+	if (!bIsPlaying || !ProjectileClass)
 	{
 		return;
 	}
 
 	UWorld* World = GetWorld();
 	if (!World)
-	{
-		return;
-	}
-
-	ADodgeGameMode* DodgeGM = World->GetAuthGameMode<ADodgeGameMode>();
-	if (!DodgeGM || DodgeGM->GetCurrentGameState() != EDodgeGameState::Playing)
 	{
 		return;
 	}

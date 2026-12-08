@@ -81,4 +81,5 @@ protected:
 
 private:
 	FTimerHandle StageAlertTimerHandle;
+	int32 LastDisplayedTenths = -1;
 };
