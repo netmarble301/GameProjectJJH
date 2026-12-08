@@ -9,11 +9,17 @@
 AProjectileSpawner::AProjectileSpawner()
 {
 	PrimaryActorTick.bCanEverTick = false;
+	StageSpawnIntervals = { 0.2f, 0.1f, 0.07f };
 }
 
 void AProjectileSpawner::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (StageSpawnIntervals.Num() == 0)
+	{
+		StageSpawnIntervals = { 0.2f, 0.1f, 0.07f };
+	}
 
 	if (!ProjectileClass)
 	{
@@ -81,11 +87,22 @@ void AProjectileSpawner::ApplySpawnIntervalForStage(int32 StageNumber)
 		return;
 	}
 
+	static const TArray<float> DefaultStageIntervals = { 0.2f, 0.1f, 0.07f };
+	const int32 ClampedStage = FMath::Max(1, StageNumber);
+	const int32 StageIndex = ClampedStage - 1;
+
 	float TargetInterval = SpawnInterval;
-	if (StageSpawnIntervals.Num() > 0)
+	if (StageSpawnIntervals.IsValidIndex(StageIndex))
 	{
-		const int32 Index = FMath::Clamp(StageNumber - 1, 0, StageSpawnIntervals.Num() - 1);
-		TargetInterval = StageSpawnIntervals[Index];
+		TargetInterval = StageSpawnIntervals[StageIndex];
+	}
+	else if (DefaultStageIntervals.IsValidIndex(StageIndex))
+	{
+		TargetInterval = DefaultStageIntervals[StageIndex];
+	}
+	else if (StageSpawnIntervals.Num() > 0)
+	{
+		TargetInterval = StageSpawnIntervals.Last();
 	}
 
 	TargetInterval = FMath::Max(0.01f, TargetInterval);

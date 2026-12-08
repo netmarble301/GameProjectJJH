@@ -1,178 +1,81 @@
-// ProjectileSpawner.cpp
-#include "ProjectileSpawner.h"
-#include "DodgeProjectile.h"
-#include "DodgeGameMode.h"
-#include "DodgeStageComponent.h"
-#include "Engine/World.h"
-#include "TimerManager.h"
+// ProjectileSpawner.h
+#pragma once
 
-AProjectileSpawner::AProjectileSpawner()
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ProjectileSpawner.generated.h"
+
+class ADodgeGameMode;
+class ADodgeProjectile;
+enum class EDodgeGameState : uint8;
+
+UENUM(BlueprintType)
+enum class ESpawnEdge : uint8
 {
-	PrimaryActorTick.bCanEverTick = false;
-}
+	Top    UMETA(DisplayName = "Top (+X)"),
+	Bottom UMETA(DisplayName = "Bottom (-X)"),
+	Left   UMETA(DisplayName = "Left (-Y)"),
+	Right  UMETA(DisplayName = "Right (+Y)")
+};
 
-void AProjectileSpawner::BeginPlay()
+UCLASS()
+class GAME_API AProjectileSpawner : public AActor
 {
-	Super::BeginPlay();
+	GENERATED_BODY()
 
-	if (!ProjectileClass)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("ProjectileClass is not set on %s"), *GetName());
-		return;
-	}
+public:
+	AProjectileSpawner();
 
-	if (UWorld* World = GetWorld())
-	{
-		CachedGameMode = World->GetAuthGameMode<ADodgeGameMode>();
-		if (CachedGameMode)
-		{
-			CachedGameMode->OnGameStateChanged.AddUniqueDynamic(this, &AProjectileSpawner::HandleGameStateChanged);
-			HandleGameStateChanged(CachedGameMode->GetCurrentGameState());
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-			if (UDodgeStageComponent* StageComp = CachedGameMode->GetStageComponent())
-			{
-				StageComp->OnStageChanged.AddUniqueDynamic(this, &AProjectileSpawner::HandleStageChanged);
-				ApplySpawnIntervalForStage(StageComp->GetCurrentStage());
-				return;
-			}
-		}
-	}
+	UFUNCTION()
+	void HandleGameStateChanged(EDodgeGameState NewState);
 
-	bIsPlaying = true;
-	ApplySpawnIntervalForStage(1);
-}
+	UFUNCTION()
+	void HandleStageChanged(int32 NewStage, int32 MaxStage);
 
-void AProjectileSpawner::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(SpawnTimerHandle);
-	}
+	void ApplySpawnIntervalForStage(int32 StageNumber);
+	void GetSpawnPointAndDirection(FVector& OutLocation, FVector& OutDirection) const;
+	void SpawnRandomProjectile();
 
-	if (CachedGameMode)
-	{
-		CachedGameMode->OnGameStateChanged.RemoveDynamic(this, &AProjectileSpawner::HandleGameStateChanged);
+protected:
+	// 스폰할 투사체 블루프린트(또는 C++ 클래스)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner")
+	TSubclassOf<ADodgeProjectile> ProjectileClass;
 
-		if (UDodgeStageComponent* StageComp = CachedGameMode->GetStageComponent())
-		{
-			StageComp->OnStageChanged.RemoveDynamic(this, &AProjectileSpawner::HandleStageChanged);
-		}
+	// 스테이지별 스폰 간격(초): 1단계 0.2s, 2단계 0.1s, 3단계 0.07s
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner")
+	TArray<float> StageSpawnIntervals = { 0.2f, 0.1f, 0.07f };
 
-		CachedGameMode = nullptr;
-	}
+	// GameMode나 StageComponent를 못 찾았을 때만 쓰는 기본 스폰 간격(초)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "0.01"))
+	float SpawnInterval = 0.2f;
 
-	Super::EndPlay(EndPlayReason);
-}
+	// 투사체 이동 속도
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "50.0"))
+	float ProjectileSpeed = 900.f;
 
-void AProjectileSpawner::HandleGameStateChanged(EDodgeGameState NewState)
-{
-	bIsPlaying = (NewState == EDodgeGameState::Playing);
-}
+	// 아레나 반폭/반높이 (바닥 크기에 맞춰 에디터에서 조절)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arena", meta = (ClampMin = "100.0"))
+	float ArenaHalfSizeX = 1500.f;
 
-void AProjectileSpawner::HandleStageChanged(int32 NewStage, int32 MaxStage)
-{
-	ApplySpawnIntervalForStage(NewStage);
-}
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arena", meta = (ClampMin = "100.0"))
+	float ArenaHalfSizeY = 1500.f;
 
-void AProjectileSpawner::ApplySpawnIntervalForStage(int32 StageNumber)
-{
-	if (!ProjectileClass || !GetWorld())
-	{
-		return;
-	}
+	// 투사체가 날아오는 높이(Z)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arena")
+	float SpawnHeightZ = 100.f;
 
-	float TargetInterval = SpawnInterval;
-	if (StageSpawnIntervals.Num() > 0)
-	{
-		const int32 Index = FMath::Clamp(StageNumber - 1, 0, StageSpawnIntervals.Num() - 1);
-		TargetInterval = StageSpawnIntervals[Index];
-	}
+	// 직진 방향에 줄 최대 랜덤 각도 편차(도 단위, 0이면 완전 직각)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "0.0", ClampMax = "35.0"))
+	float AimSpreadAngle = 8.f;
 
-	TargetInterval = FMath::Max(0.01f, TargetInterval);
+private:
+	UPROPERTY()
+	TObjectPtr<ADodgeGameMode> CachedGameMode = nullptr;
 
-	GetWorldTimerManager().SetTimer(
-		SpawnTimerHandle,
-		this,
-		&AProjectileSpawner::SpawnRandomProjectile,
-		TargetInterval,
-		true,
-		0.5f
-	);
-}
-
-void AProjectileSpawner::GetSpawnPointAndDirection(FVector& OutLocation, FVector& OutDirection) const
-{
-	const FVector Center = GetActorLocation();
-	const int32 EdgeIndex = FMath::RandRange(0, 3);
-	const ESpawnEdge ChosenEdge = static_cast<ESpawnEdge>(EdgeIndex);
-
-	const float RandX = FMath::FRandRange(-ArenaHalfSizeX, ArenaHalfSizeX);
-	const float RandY = FMath::FRandRange(-ArenaHalfSizeY, ArenaHalfSizeY);
-
-	switch (ChosenEdge)
-	{
-	case ESpawnEdge::Top:
-		OutLocation = FVector(Center.X + ArenaHalfSizeX, Center.Y + RandY, Center.Z + SpawnHeightZ);
-		OutDirection = -FVector::ForwardVector;
-		break;
-
-	case ESpawnEdge::Bottom:
-		OutLocation = FVector(Center.X - ArenaHalfSizeX, Center.Y + RandY, Center.Z + SpawnHeightZ);
-		OutDirection = FVector::ForwardVector;
-		break;
-
-	case ESpawnEdge::Left:
-		OutLocation = FVector(Center.X + RandX, Center.Y - ArenaHalfSizeY, Center.Z + SpawnHeightZ);
-		OutDirection = FVector::RightVector;
-		break;
-
-	case ESpawnEdge::Right:
-	default:
-		OutLocation = FVector(Center.X + RandX, Center.Y + ArenaHalfSizeY, Center.Z + SpawnHeightZ);
-		OutDirection = -FVector::RightVector;
-		break;
-	}
-
-	if (AimSpreadAngle > 0.f)
-	{
-		const float YawJitter = FMath::FRandRange(-AimSpreadAngle, AimSpreadAngle);
-		OutDirection = OutDirection.RotateAngleAxis(YawJitter, FVector::UpVector).GetSafeNormal();
-	}
-}
-
-void AProjectileSpawner::SpawnRandomProjectile()
-{
-	if (!bIsPlaying || !ProjectileClass)
-	{
-		return;
-	}
-
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-
-	FVector SpawnLocation;
-	FVector MoveDirection;
-	GetSpawnPointAndDirection(SpawnLocation, MoveDirection);
-
-	const FRotator SpawnRotation = MoveDirection.Rotation();
-
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.Owner = this;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-
-	ADodgeProjectile* Projectile = World->SpawnActor<ADodgeProjectile>(
-		ProjectileClass,
-		SpawnLocation,
-		SpawnRotation,
-		SpawnParams
-	);
-
-	if (Projectile)
-	{
-		Projectile->InitializeVelocity(MoveDirection, ProjectileSpeed);
-		Projectile->SetArenaBounds(GetActorLocation(), ArenaHalfSizeX, ArenaHalfSizeY, 100.f);
-	}
-}
+	bool bIsPlaying = false;
+	FTimerHandle SpawnTimerHandle;
+};
