@@ -42,9 +42,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner")
 	TSubclassOf<ADodgeProjectile> ProjectileClass;
 
-	// 스테이지별 스폰 간격(초): 1단계 0.1s, 2단계 0.08s, 3단계 0.07s
+	// 스테이지별 스폰 간격(초): 1단계 0.2s, 2단계 0.1s, 3단계 0.07s
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner")
-	TArray<float> StageSpawnIntervals = { 0.1f, 0.08f, 0.07f };
+	TArray<float> StageSpawnIntervals = { 0.2f, 0.1f, 0.07f };
 
 	// GameMode를 못 찾았을 때만 쓰는 기본 스폰 간격(초)
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawner", meta = (ClampMin = "0.05"))
