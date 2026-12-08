@@ -3,6 +3,8 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
+#include "TimerManager.h"
+#include "Engine/World.h"
 
 ADodgeProjectile::ADodgeProjectile()
 {
@@ -33,6 +35,27 @@ void ADodgeProjectile::BeginPlay()
 	Super::BeginPlay();
 
 	CollisionSphere->OnComponentBeginOverlap.AddDynamic(this, &ADodgeProjectile::OnProjectileOverlap);
+
+	if (bHasArenaBounds && GetWorld())
+	{
+		GetWorldTimerManager().SetTimer(
+			BoundsCheckTimerHandle,
+			this,
+			&ADodgeProjectile::CheckArenaBounds,
+			BoundsCheckInterval,
+			true
+		);
+	}
+}
+
+void ADodgeProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (GetWorld())
+	{
+		GetWorldTimerManager().ClearTimer(BoundsCheckTimerHandle);
+	}
+
+	Super::EndPlay(EndPlayReason);
 }
 
 void ADodgeProjectile::InitializeVelocity(const FVector& Direction, float Speed)
@@ -48,6 +71,47 @@ void ADodgeProjectile::InitializeVelocity(const FVector& Direction, float Speed)
 		ProjectileMovement->InitialSpeed = Speed;
 		ProjectileMovement->MaxSpeed = Speed;
 		ProjectileMovement->Velocity = SafeDir * Speed;
+	}
+}
+
+void ADodgeProjectile::SetArenaBounds(const FVector& InArenaCenter, float InHalfSizeX, float InHalfSizeY, float InPadding)
+{
+	ArenaCenter = InArenaCenter;
+	ArenaHalfSizeX = FMath::Max(0.f, InHalfSizeX);
+	ArenaHalfSizeY = FMath::Max(0.f, InHalfSizeY);
+	ArenaPadding = FMath::Max(0.f, InPadding);
+	bHasArenaBounds = true;
+
+	// BeginPlay 이후에 호출되는 경우를 대비해 타이머 시작
+	if (HasActorBegunPlay() && GetWorld() && !GetWorldTimerManager().IsTimerActive(BoundsCheckTimerHandle))
+	{
+		GetWorldTimerManager().SetTimer(
+			BoundsCheckTimerHandle,
+			this,
+			&ADodgeProjectile::CheckArenaBounds,
+			BoundsCheckInterval,
+			true
+		);
+	}
+}
+
+void ADodgeProjectile::CheckArenaBounds()
+{
+	if (!bHasArenaBounds || IsPendingKillPending())
+	{
+		return;
+	}
+
+	const FVector CurrentLocation = GetActorLocation();
+	const float MaxX = ArenaHalfSizeX + ArenaPadding;
+	const float MaxY = ArenaHalfSizeY + ArenaPadding;
+
+	const bool bOutOfX = FMath::Abs(CurrentLocation.X - ArenaCenter.X) > MaxX;
+	const bool bOutOfY = FMath::Abs(CurrentLocation.Y - ArenaCenter.Y) > MaxY;
+
+	if (bOutOfX || bOutOfY)
+	{
+		Destroy();
 	}
 }
 

@@ -13,6 +13,11 @@ void UDodgeHUDWidget::NativeConstruct()
 		StartButton->OnClicked.AddUniqueDynamic(this, &UDodgeHUDWidget::HandleStartButtonClicked);
 	}
 
+	if (RestartButton)
+	{
+		RestartButton->OnClicked.AddUniqueDynamic(this, &UDodgeHUDWidget::HandleRestartButtonClicked);
+	}
+
 	UpdateGameState(EDodgeGameState::WaitingToStart);
 	UpdateSurvivalTime(0.f);
 }
@@ -66,4 +71,9 @@ void UDodgeHUDWidget::UpdateGameState(EDodgeGameState NewState)
 void UDodgeHUDWidget::HandleStartButtonClicked()
 {
 	OnStartRequested.Broadcast();
+}
+
+void UDodgeHUDWidget::HandleRestartButtonClicked()
+{
+	OnRestartRequested.Broadcast();
 }

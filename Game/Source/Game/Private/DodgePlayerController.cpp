@@ -4,6 +4,7 @@
 #include "TopDownPlayer.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/World.h"
+#include "DodgeGameMode.h"
 
 void ADodgePlayerController::BeginPlay()
 {
@@ -48,6 +49,7 @@ void ADodgePlayerController::BindDelegates()
 	}
 
 	HUDWidgetInstance->OnStartRequested.AddUniqueDynamic(this, &ADodgePlayerController::HandleStartRequested);
+	HUDWidgetInstance->OnRestartRequested.AddUniqueDynamic(this, &ADodgePlayerController::RequestRestartGame);
 
 	if (ADodgeGameMode* DodgeGM = GetWorld() ? GetWorld()->GetAuthGameMode<ADodgeGameMode>() : nullptr)
 	{
@@ -104,6 +106,20 @@ void ADodgePlayerController::HandleGameStateChanged(EDodgeGameState NewState)
 void ADodgePlayerController::HandleStartRequested()
 {
 	if (ADodgeGameMode* DodgeGM = GetWorld() ? GetWorld()->GetAuthGameMode<ADodgeGameMode>() : nullptr)
+	{
+		DodgeGM->StartGame();
+	}
+}
+
+void ADodgePlayerController::RequestRestartGame()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (ADodgeGameMode* DodgeGM = World->GetAuthGameMode<ADodgeGameMode>())
 	{
 		DodgeGM->StartGame();
 	}

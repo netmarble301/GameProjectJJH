@@ -20,6 +20,9 @@ protected:
 	void BindDelegates();
 	void BindPawnDelegates(APawn* TargetPawn);
 
+	UFUNCTION(BlueprintCallable, Category = "Game")
+	void RequestRestartGame();
+
 	UFUNCTION()
 	void HandleGameStateChanged(EDodgeGameState NewState);
 

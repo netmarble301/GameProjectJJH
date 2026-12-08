@@ -108,5 +108,6 @@ void AProjectileSpawner::SpawnRandomProjectile()
 	if (Projectile)
 	{
 		Projectile->InitializeVelocity(MoveDirection, ProjectileSpeed);
+		Projectile->SetArenaBounds(GetActorLocation(), ArenaHalfSizeX, ArenaHalfSizeY, 100.f);
 	}
 }

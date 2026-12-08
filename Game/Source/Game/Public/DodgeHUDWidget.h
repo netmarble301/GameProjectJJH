@@ -11,6 +11,7 @@ class UButton;
 class UPanelWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnStartRequestedSignature);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRestartRequestedSignature);
 
 UCLASS()
 class GAME_API UDodgeHUDWidget : public UUserWidget
@@ -30,11 +31,17 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnStartRequestedSignature OnStartRequested;
 
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FOnRestartRequestedSignature OnRestartRequested;
+
 protected:
 	virtual void NativeConstruct() override;
 
 	UFUNCTION()
 	void HandleStartButtonClicked();
+
+	UFUNCTION()
+	void HandleRestartButtonClicked();
 
 protected:
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -54,4 +61,7 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> StartButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> RestartButton;
 };
